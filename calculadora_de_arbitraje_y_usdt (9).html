@@ -1,0 +1,934 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ArbCalc Pro - Mesa de Control Multi-Cuenta</title>
+    <!-- Tailwind CSS para diseño fluido y moderno -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Inter Font para legibilidad premium -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Iconos Phosphor para interfaz visual intuitiva -->
+    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #0b0f19;
+        }
+        /* Custom scrollbar para simular app nativa */
+        ::-webkit-scrollbar {
+            width: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #111827;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #374151;
+            border-radius: 4px;
+        }
+    </style>
+</head>
+<body class="text-slate-100 min-h-screen flex flex-col pb-12">
+
+    <!-- Encabezado / Navbar expandido -->
+    <header class="border-b border-slate-800 bg-slate-900/80 backdrop-blur sticky top-0 z-50 px-4 py-3">
+        <div class="max-w-7xl mx-auto flex items-center justify-between">
+            <div class="flex items-center gap-2">
+                <div class="w-9 h-9 rounded-xl bg-gradient-to-tr from-emerald-500 to-teal-400 flex items-center justify-center shadow-lg shadow-emerald-500/20">
+                    <i class="ph-bold ph-chart-line-up text-lg text-slate-950"></i>
+                </div>
+                <div>
+                    <h1 class="text-base font-extrabold tracking-tight bg-gradient-to-r from-emerald-400 to-teal-300 bg-clip-text text-transparent">ArbCalc Workstation</h1>
+                    <p class="text-[10px] text-slate-400 font-medium">Mesa de Control de Arbitraje de Venezuela</p>
+                </div>
+            </div>
+            <!-- Estado de la jornada -->
+            <div class="flex items-center gap-3">
+                <div class="bg-slate-800 border border-slate-700/60 rounded-xl px-3 py-1 flex items-center gap-1.5 shadow-inner">
+                    <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
+                    <span class="text-[11px] font-bold text-slate-300">Jornada Activa</span>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Contenedor Principal -->
+    <main class="flex-1 w-full max-w-7xl mx-auto px-4 lg:px-6 mt-6 space-y-6">
+        
+        <!-- PARÁMETROS GLOBALES Y DISTRIBUIDOR DE CAPITAL -->
+        <section class="bg-slate-950 border border-slate-800/80 rounded-2xl p-5 shadow-xl relative overflow-hidden">
+            <div class="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-teal-500 to-indigo-500"></div>
+            <div class="flex items-center justify-between mb-4 border-b border-slate-800/60 pb-2.5">
+                <h2 class="text-xs font-extrabold text-slate-300 uppercase tracking-widest flex items-center gap-2">
+                    <i class="ph-bold ph-sliders"></i> Panel de Configuración General & Distribución de Capital
+                </h2>
+                <button onclick="resetValues()" class="text-xs text-rose-400 hover:underline font-bold flex items-center gap-1">
+                    <i class="ph ph-arrow-counter-clockwise"></i> Reset Tanda
+                </button>
+            </div>
+            
+            <div class="grid grid-cols-1 md:grid-cols-5 gap-4">
+                <!-- Tasa BCV -->
+                <div>
+                    <label class="block text-[10px] font-bold text-slate-400 mb-1">TASA BCV (Bs/USD)</label>
+                    <input type="number" id="globalBcvRate" value="685.94" step="0.01" oninput="calculateJornada()" class="w-full bg-slate-900 border border-slate-800 rounded-lg px-3 py-2 text-sm font-bold text-emerald-400 focus:outline-none focus:border-emerald-500 transition shadow-inner">
+                </div>
+                <!-- Tasa P2P -->
+                <div>
+                    <label class="block text-[10px] font-bold text-slate-400 mb-1">TASA VENTA P2P (Bs/USDT)</label>
+                    <input type="number" id="globalP2pRate" value="695.00" step="0.01" oninput="calculateJornada()" class="w-full bg-slate-900 border border-slate-800 rounded-lg px-3 py-2 text-sm font-bold text-amber-400 focus:outline-none focus:border-amber-500 transition shadow-inner">
+                </div>
+                <!-- Capital a Comprar -->
+                <div>
+                    <label class="block text-[10px] font-bold text-indigo-400 mb-1">CAPITAL OBJETIVO COMPRA ($)</label>
+                    <div class="relative">
+                        <input type="number" id="globalCapitalTarget" value="600" step="10" oninput="distributeCapitalAndCalculate()" class="w-full bg-indigo-950/30 border border-indigo-800/50 rounded-lg px-3 py-2 text-sm font-black text-indigo-300 focus:outline-none focus:border-indigo-500 transition">
+                        <span class="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-bold text-indigo-500">$</span>
+                    </div>
+                </div>
+                <!-- Banco Tarjeta -->
+                <div>
+                    <label class="block text-[10px] font-bold text-slate-400 mb-1">BANCO TARJETA</label>
+                    <select id="globalFondeoBank" onchange="calculateJornada()" class="w-full bg-slate-900 border border-slate-800 rounded-lg px-3 py-2 text-xs font-bold text-slate-300 focus:outline-none">
+                        <option value="PROVINCIAL">Provincial (0.00% comisión)</option>
+                        <option value="BDV">BDV (2.50% comisión)</option>
+                    </select>
+                </div>
+                <!-- Modo Anuncio P2P -->
+                <div>
+                    <label class="block text-[10px] font-bold text-slate-400 mb-1">MODO ANUNCIO P2P</label>
+                    <select id="globalP2pMode" onchange="calculateJornada()" class="w-full bg-slate-900 border border-slate-800 rounded-lg px-3 py-2 text-xs font-bold text-slate-300 focus:outline-none">
+                        <option value="TAKER">Taker (0.00% comisión)</option>
+                        <option value="MAKER">Maker (0.25% comisión)</option>
+                    </select>
+                </div>
+            </div>
+        </section>
+
+        <!-- MÓDULO DE FONDEO INTELIGENTE (Descuenta saldos en Bs e indica USDT exactos a vender) -->
+        <section class="bg-slate-950 border border-slate-800/80 rounded-2xl p-5 shadow-xl relative overflow-hidden">
+            <div class="absolute top-0 left-0 w-full h-1 bg-amber-500"></div>
+            
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 items-center">
+                <!-- Columna 1: Total necesario en Bs -->
+                <div class="bg-slate-900/40 rounded-xl p-4 border border-slate-800/60">
+                    <span class="text-[9px] font-bold text-slate-500 block mb-1 uppercase tracking-widest">Costo total de solicitudes en Bs</span>
+                    <span id="totalRequiredBs" class="text-xl font-black text-slate-300">0,00 Bs</span>
+                    <div class="text-[10px] text-slate-500 mt-1">Incluye comisión del 0.50% del BCV</div>
+                </div>
+                <!-- Columna 2: Bs Disponibles en cuentas -->
+                <div class="bg-slate-900/40 rounded-xl p-4 border border-slate-800/60">
+                    <span class="text-[9px] font-bold text-teal-400 block mb-1 uppercase tracking-widest">Saldos Disponibles en Cuentas (Bs)</span>
+                    <span id="totalAvailableBs" class="text-xl font-black text-teal-400">0,00 Bs</span>
+                    <div class="text-[10px] text-slate-500 mt-1">Suma del capital disponible en tus bancos</div>
+                </div>
+                <!-- Columna 3: USDT Neto real a vender para completar -->
+                <div class="bg-indigo-950/20 border border-indigo-900/50 rounded-xl p-4">
+                    <div class="flex items-center justify-between">
+                        <span class="text-[9px] font-extrabold text-indigo-300 uppercase tracking-widest block">USDT neto real a vender</span>
+                        <span class="text-[9px] bg-indigo-500/20 text-indigo-300 font-bold px-1.5 py-0.5 rounded uppercase">Para completar</span>
+                    </div>
+                    <span id="netUsdtToSell" class="text-2xl font-extrabold text-indigo-400 block mt-1">0.00 USDT</span>
+                    <div class="text-[10px] text-slate-400 mt-0.5" id="netUsdtToSellLabel">Calculado a la tasa P2P configurada</div>
+                </div>
+            </div>
+        </section>
+
+        <!-- GRID PRINCIPAL (Control de Cuentas y Tasas vs Ganancia Consolidada) -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 items-stretch">
+            
+            <!-- PANEL DE CONTROL IZQUIERDO (2/3): TABLA DE SOLICITUDES, PACTOS Y DESCUENTO DE BS -->
+            <div class="lg:col-span-2 space-y-6">
+                
+                <!-- TABLA MULTI-CUENTA EN OPERACIÓN -->
+                <section class="bg-slate-950 border border-slate-800/80 rounded-2xl p-5 shadow-xl relative overflow-hidden flex flex-col justify-between">
+                    <div class="absolute top-0 left-0 w-full h-1 bg-indigo-500"></div>
+                    <div>
+                        <div class="flex items-center justify-between mb-4 border-b border-slate-800/40 pb-2.5">
+                            <div>
+                                <h2 class="text-xs font-extrabold text-slate-300 uppercase tracking-widest flex items-center gap-2">
+                                    <i class="ph-bold ph-list-numbers"></i> Cuentas en Operación de la Jornada
+                                </h2>
+                                <p class="text-[10px] text-slate-500 mt-0.5">Controla individualmente los saldos en Bs, montos a comprar, pactados y sobrantes</p>
+                            </div>
+                            <button onclick="openAccountsModal()" class="text-xs text-teal-400 hover:underline font-bold flex items-center gap-1">
+                                <i class="ph-bold ph-plus-circle"></i> Agregar Cuenta
+                            </button>
+                        </div>
+
+                        <!-- Lista de cuentas interactivas para la jornada -->
+                        <div class="space-y-4" id="activeJornadaAccountsList">
+                            <!-- Se renderiza mediante JS -->
+                        </div>
+                    </div>
+                </section>
+
+            </div>
+
+            <!-- PANEL DE CONSOLIDACIÓN DERECHO (1/3) -->
+            <div class="space-y-6 flex flex-col justify-between">
+                
+                <!-- TARGETS DE EQUILIBRIO DE VENTA (Saber cuánto vender para no perder) -->
+                <section class="bg-slate-950 border border-slate-800/80 rounded-2xl p-5 shadow-xl relative overflow-hidden">
+                    <div class="absolute top-0 left-0 w-full h-1 bg-amber-500"></div>
+                    <h3 class="text-xs font-bold text-slate-400 tracking-wider uppercase mb-3 text-center flex items-center justify-center gap-1">
+                        <i class="ph-bold ph-scales"></i> Punto de Equilibrio (Pactos)
+                    </h3>
+                    <p class="text-[10px] text-slate-500 text-center mb-4">¿Cuántos USDT debes vender para recuperar los bolívares gastados en los pactos de hoy?</p>
+                    
+                    <div class="space-y-3">
+                        <div class="bg-slate-900/60 p-3 rounded-xl border border-slate-800/40 text-center">
+                            <span class="text-[9px] font-bold text-emerald-400 block uppercase tracking-wider mb-0.5">SI VENDES COMO TAKER (0.00%)</span>
+                            <span id="breakevenTaker" class="text-xl font-black text-slate-100">0.00 USDT</span>
+                            <div class="text-[9px] text-slate-500 mt-0.5" id="breakevenTakerBs">Para recuperar 0,00 Bs</div>
+                        </div>
+                        <div class="bg-slate-900/60 p-3 rounded-xl border border-slate-800/40 text-center">
+                            <span class="text-[9px] font-bold text-amber-500 block uppercase tracking-wider mb-0.5">SI VENDES COMO MAKER (0.25%)</span>
+                            <span id="breakevenMaker" class="text-xl font-black text-slate-100">0.00 USDT</span>
+                            <div class="text-[9px] text-slate-500 mt-0.5" id="breakevenMakerBs">Incluye descuento de comisión de Binance</div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- GANANCIA CONSOLIDADA JORNADA -->
+                <section class="bg-gradient-to-br from-slate-950 to-slate-900 border border-slate-800/80 rounded-2xl p-5 shadow-2xl relative overflow-hidden flex flex-col justify-between h-full">
+                    <div class="absolute top-0 left-0 w-full h-1.5 bg-emerald-500" id="consolidadoAccent"></div>
+
+                    <div class="space-y-4">
+                        <h3 class="text-xs font-bold text-slate-400 tracking-wider uppercase text-center flex items-center justify-center gap-1">
+                            <i class="ph-bold ph-chart-pie-slice"></i> Rendimiento Consolidado
+                        </h3>
+                        
+                        <div class="bg-slate-900/60 rounded-2xl p-4 border border-slate-800/40 text-center">
+                            <span class="text-[9px] font-bold text-slate-400 block mb-1 tracking-widest">GANANCIA NETA TOTAL DE LA JORNADA</span>
+                            <span id="totalProfitUsdt" class="text-3xl font-black text-emerald-400">+0.00 USDT</span>
+                            <div class="flex justify-center items-center gap-2 mt-1">
+                                <span id="totalProfitBs" class="text-xs font-bold text-slate-400">+0,00 Bs</span>
+                                <span class="text-slate-600">•</span>
+                                <span class="text-xs font-bold text-slate-400"><span id="profitRoi" class="font-black text-emerald-400">0.00%</span> ROI</span>
+                            </div>
+                        </div>
+
+                        <!-- Desglose global de dinero de la tanda -->
+                        <div class="bg-slate-900/40 rounded-xl p-3.5 border border-slate-800/60 space-y-2 text-xs">
+                            <div class="flex justify-between text-slate-400">
+                                <span>Total Solicitado en Bancos:</span>
+                                <span class="font-bold text-slate-300" id="totalGlobalRequestedUsd">$0.00</span>
+                            </div>
+                            <div class="flex justify-between text-slate-400">
+                                <span>Total Real Pactado (Adjudicado):</span>
+                                <span class="font-black text-amber-400" id="totalGlobalPactadoUsd">$0.00</span>
+                            </div>
+                            <div class="flex justify-between text-slate-400">
+                                <span class="text-emerald-400 font-bold">Total Bs. Retornados (Sobrante):</span>
+                                <span class="font-extrabold text-emerald-400" id="totalGlobalReturnedBs">0,00 Bs</span>
+                            </div>
+                            <div class="border-t border-slate-800/80 pt-2 flex justify-between text-slate-400">
+                                <span>USDT Totales Fondeados:</span>
+                                <span class="font-bold text-indigo-400" id="totalGlobalReceivedUsdt">0.00 USDT</span>
+                            </div>
+                            <div class="flex justify-between text-slate-400">
+                                <span>Bs. Obtenidos en Venta P2P:</span>
+                                <span class="font-bold text-slate-300" id="totalGlobalP2pBs">0,00 Bs</span>
+                            </div>
+                        </div>
+
+                        <!-- Mensaje de Diagnóstico de Jornada -->
+                        <div class="text-center bg-slate-950 rounded-xl p-3 border border-slate-800/80">
+                            <p id="jornadaAnalysisMsg" class="text-xs text-slate-300 font-semibold leading-relaxed">
+                                Cargando parámetros del mercado...
+                            </p>
+                        </div>
+                    </div>
+
+                    <!-- Botones de Acción de Cierre -->
+                    <div class="space-y-2.5 mt-4">
+                        <button onclick="finalizarJornada()" class="w-full bg-emerald-600 hover:bg-emerald-500 text-slate-950 text-xs font-extrabold py-3.5 px-4 rounded-xl flex items-center justify-center gap-2 transition active:scale-95 shadow-lg shadow-emerald-600/10">
+                            <i class="ph-bold ph-flag-chequered text-sm"></i> FINALIZAR JORNADA (Guardar balances)
+                        </button>
+                    </div>
+                </section>
+
+            </div>
+
+        </div>
+
+        <!-- SECCIÓN DE HISTORIAL DE JORNADAS -->
+        <section class="bg-slate-950 border border-slate-800/80 rounded-2xl p-6 shadow-xl">
+            <div class="flex items-center justify-between mb-6 border-b border-slate-800 pb-4">
+                <div class="flex items-center gap-2">
+                    <span class="w-8 h-8 rounded-lg bg-indigo-500/10 text-indigo-400 flex items-center justify-center">
+                        <i class="ph-bold ph-calendar"></i>
+                    </span>
+                    <div>
+                        <h2 class="text-sm font-extrabold text-slate-200 tracking-wider uppercase">Historial de Jornadas Consolidadas</h2>
+                        <p class="text-[10px] text-slate-500">Registro histórico de tus cierres diarios y balances de cuentas</p>
+                    </div>
+                </div>
+                <button onclick="clearHistory()" class="text-xs text-rose-400 font-bold hover:underline flex items-center gap-1">
+                    <i class="ph ph-trash"></i> Borrar Historial de Jornadas
+                </button>
+            </div>
+
+            <div id="jornadasHistoryList" class="space-y-4 max-h-[600px] overflow-y-auto pr-1">
+                <!-- Se llena dinámicamente con JS -->
+                <p class="text-xs text-slate-500 text-center py-12">No hay jornadas archivadas aún.</p>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- MODAL PARA GESTIÓN DE CUENTAS PROVINCIAL -->
+    <div id="accountsModal" class="fixed inset-0 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4 z-[100] hidden">
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-md overflow-hidden shadow-2xl relative">
+            <div class="absolute top-0 left-0 w-full h-1 bg-teal-500"></div>
+            <div class="p-5">
+                <div class="flex justify-between items-center mb-4 border-b border-slate-800 pb-3">
+                    <h3 class="text-sm font-bold text-slate-100 flex items-center gap-2">
+                        <i class="ph-bold ph-bank text-teal-400"></i> Registrar Cuentas de Banco
+                    </h3>
+                    <button onclick="closeAccountsModal()" class="text-slate-400 hover:text-slate-200"><i class="ph-bold ph-x text-lg"></i></button>
+                </div>
+
+                <!-- Formulario de agregar cuenta -->
+                <div class="space-y-3 mb-4">
+                    <div>
+                        <label class="block text-[10px] font-bold text-slate-400 mb-1">Nombre / Alias de la Cuenta</label>
+                        <input type="text" id="newAccountAlias" placeholder="Ej. Provincial Principal, Cuenta Mamá" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-slate-200 focus:outline-none focus:border-teal-500">
+                    </div>
+                    <div>
+                        <label class="block text-[10px] font-bold text-slate-400 mb-1">Saldo Inicial en Bolívares (Bs.)</label>
+                        <input type="number" id="newAccountBalance" placeholder="Ej. 138000" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-slate-200 focus:outline-none focus:border-teal-500">
+                    </div>
+                    <button onclick="addProvincialAccount()" class="w-full bg-teal-600 hover:bg-teal-500 text-slate-950 text-xs font-bold py-2.5 rounded-lg transition">Añadir Cuenta</button>
+                </div>
+
+                <!-- Lista de cuentas agregadas en el gestor -->
+                <div class="space-y-2 max-h-48 overflow-y-auto" id="accountsListContainer">
+                    <!-- Dinámico -->
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Pie de página informativo expandido -->
+    <footer class="max-w-7xl mx-auto w-full px-4 text-center text-[10px] text-slate-500 mt-12 space-y-1">
+        <p>ArbCalc Pro es un simulador matemático para la consolidación de portafolio de arbitraje. No maneja transacciones financieras reales.</p>
+        <p>© 2026 ArbCalc Pro Workstation • Diseñado para la optimización y control del flujo de fondos de mesas de operaciones</p>
+    </footer>
+
+    <!-- MOTOR DE CÁLCULO E INTERACTIVIDAD DE LA WEB -->
+    <script>
+        // BASE DE DATOS DE ESTADO (Se mantiene en localStorage)
+        let accounts = [
+            { id: 1, alias: 'Provincial 1', balance: 138000.00, requested: 150, pactado: 150 },
+            { id: 2, alias: 'Provincial 2', balance: 138000.00, requested: 150, pactado: 150 },
+            { id: 3, alias: 'Provincial 3', balance: 115000.00, requested: 150, pactado: 150 },
+            { id: 4, alias: 'Provincial 4', balance: 0.00, requested: 150, pactado: 150 }
+        ];
+
+        // Al iniciar la ventana, cargar configuraciones e historial
+        window.onload = function() {
+            loadSavedData();
+        };
+
+        // GESTIÓN DE DATOS EN LOCALSTORAGE
+        function loadSavedData() {
+            const savedAccounts = localStorage.getItem('arb_workstation_accounts_v2');
+            if (savedAccounts) {
+                accounts = JSON.parse(savedAccounts);
+            } else {
+                localStorage.setItem('arb_workstation_accounts_v2', JSON.stringify(accounts));
+            }
+            renderActiveAccountsList();
+            renderAccountsManager();
+            calculateJornada();
+            renderJornadasHistory();
+        }
+
+        function saveAccountsToStorage() {
+            localStorage.setItem('arb_workstation_accounts_v2', JSON.stringify(accounts));
+            renderActiveAccountsList();
+            renderAccountsManager();
+            runPlanificador();
+        }
+
+        // CONTROLADORES DE MODAL DE CUENTAS
+        function openAccountsModal() {
+            document.getElementById('accountsModal').classList.remove('hidden');
+            renderAccountsManager();
+        }
+
+        function closeAccountsModal() {
+            document.getElementById('accountsModal').classList.add('hidden');
+        }
+
+        function renderAccountsManager() {
+            const container = document.getElementById('accountsListContainer');
+            if (!container) return;
+            if (accounts.length === 0) {
+                container.innerHTML = `<p class="text-xs text-slate-500 text-center py-4">No hay cuentas registradas.</p>`;
+                return;
+            }
+            container.innerHTML = accounts.map(acc => `
+                <div class="flex items-center justify-between bg-slate-950 p-2.5 rounded-lg border border-slate-800">
+                    <div>
+                        <span class="text-xs font-semibold text-slate-300 block">${acc.alias}</span>
+                        <span class="text-[10px] text-emerald-400 font-bold">Saldo: ${formatBs(acc.balance || 0)}</span>
+                    </div>
+                    <button onclick="deleteAccount(${acc.id})" class="text-rose-400 hover:text-rose-300 transition text-xs"><i class="ph-bold ph-trash"></i></button>
+                </div>
+            `).join('');
+        }
+
+        function addProvincialAccount() {
+            const aliasInput = document.getElementById('newAccountAlias');
+            const balanceInput = document.getElementById('newAccountBalance');
+            
+            const alias = aliasInput.value.trim();
+            const balance = parseFloat(balanceInput.value) || 0;
+            
+            if (!alias) return;
+
+            const newAcc = {
+                id: Date.now(),
+                alias: alias,
+                balance: balance,
+                requested: 100,
+                pactado: 100
+            };
+
+            accounts.push(newAcc);
+            saveAccountsToStorage();
+            
+            aliasInput.value = '';
+            balanceInput.value = '';
+            
+            renderAccountsManager();
+            distributeCapitalAndCalculate();
+        }
+
+        function deleteAccount(id) {
+            accounts = accounts.filter(acc => acc.id !== id);
+            saveAccountsToStorage();
+            renderAccountsManager();
+            distributeCapitalAndCalculate();
+        }
+
+        // DISTRIBUIDOR DE CAPITAL AUTOMÁTICO
+        function distributeCapitalAndCalculate() {
+            const totalCapital = parseFloat(document.getElementById('globalCapitalTarget').value) || 0;
+            if (accounts.length === 0) return;
+
+            const distributedAmount = Math.round((totalCapital / accounts.length) * 100) / 100;
+
+            accounts = accounts.map(acc => {
+                return {
+                    ...acc,
+                    requested: distributedAmount,
+                    pactado: distributedAmount // Inicializar pactado igual al solicitado
+                };
+            });
+
+            saveAccountsToStorage();
+            calculateJornada();
+        }
+
+        // RENDERIZAR TABLA DE CUENTAS ACTIVAS CON DESCUENTO DE BS INTEGRADO
+        function renderActiveAccountsList() {
+            const container = document.getElementById('activeJornadaAccountsList');
+            if (!container) return;
+            if (accounts.length === 0) {
+                container.innerHTML = `
+                    <div class="text-center py-8 border border-dashed border-slate-800 rounded-xl">
+                        <i class="ph ph-bank text-2xl text-slate-600 mb-1"></i>
+                        <p class="text-xs text-slate-500">Agrega cuentas bancarias para iniciar las simulaciones de la tanda</p>
+                    </div>
+                `;
+                return;
+            }
+
+            container.innerHTML = accounts.map((acc, index) => {
+                return `
+                    <div class="bg-slate-900/50 border border-slate-800/80 rounded-xl p-4 space-y-3 hover:border-indigo-500/40 transition">
+                        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-2">
+                            <div class="flex items-center gap-1.5 flex-wrap">
+                                <span class="w-5 h-5 rounded bg-indigo-500/10 text-indigo-400 flex items-center justify-center text-xs font-bold">${index + 1}</span>
+                                <span class="text-xs font-bold text-slate-200">${acc.alias}</span>
+                                <span class="text-[9px] bg-slate-800 text-slate-400 font-bold px-1.5 py-0.5 rounded border border-slate-700/50">Disponible en Cuenta: ${formatBs(acc.balance || 0)}</span>
+                            </div>
+                            <div class="flex items-center gap-2 text-[10px]">
+                                <span class="text-slate-400">Bs. Retornados:</span>
+                                <strong class="text-emerald-400" id="returnedBs-account-${acc.id}">0,00 Bs</strong>
+                            </div>
+                        </div>
+
+                        <!-- Panel de Inputs de Distribución -->
+                        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+                            <div>
+                                <label class="block text-[9px] text-slate-400 font-bold mb-1">SOLICITADO (MAÑANA)</label>
+                                <div class="relative">
+                                    <input type="number" id="requested-account-${acc.id}" value="${acc.requested}" oninput="updateAccountValue(${acc.id}, 'requested', this.value)" class="w-full bg-slate-950 border border-slate-800 rounded-lg p-2 text-xs font-bold text-slate-200 focus:outline-none focus:border-indigo-500">
+                                    <span class="absolute right-2 top-1/2 -translate-y-1/2 text-[10px] text-slate-500 font-bold">$</span>
+                                </div>
+                            </div>
+                            <div>
+                                <label class="block text-[9px] text-amber-400 font-bold mb-1">PACTADO (TARDE)</label>
+                                <div class="relative">
+                                    <input type="number" id="pactado-account-${acc.id}" value="${acc.pactado}" oninput="updateAccountValue(${acc.id}, 'pactado', this.value)" class="w-full bg-slate-950 border border-amber-800 rounded-lg p-2 text-xs font-extrabold text-amber-400 focus:outline-none focus:border-amber-500">
+                                    <span class="absolute right-2 top-1/2 -translate-y-1/2 text-[10px] text-amber-500 font-bold">$</span>
+                                </div>
+                            </div>
+                            <div>
+                                <label class="block text-[9px] text-slate-400 font-bold mb-1">COMPRAR EN BS (BCV)</label>
+                                <div class="bg-slate-950 border border-slate-800 rounded-lg p-2 text-center text-[11px] font-bold text-slate-300 h-[34px] flex items-center justify-center shadow-inner" id="costBs-account-${acc.id}">
+                                    0,00 Bs
+                                </div>
+                            </div>
+                            <!-- Descuento e indicador de USDT reales a vender -->
+                            <div>
+                                <label class="block text-[9px] text-indigo-400 font-bold mb-1">COMPLETAR CON USDT</label>
+                                <div class="bg-slate-950/50 border border-indigo-950/80 rounded-lg p-2 text-center text-[11px] font-black text-indigo-300 h-[34px] flex items-center justify-center shadow-inner" id="usdtNeededToFund-account-${acc.id}">
+                                    0.00 USDT
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- mini desglose detallando descuento -->
+                        <div class="flex justify-between items-center text-[9px] text-slate-500 bg-slate-950/40 px-3 py-1.5 rounded-lg border border-slate-800/30">
+                            <span id="fundingStatusMsg-account-${acc.id}">Cargando estatus de fondeo...</span>
+                            <span class="text-indigo-400 font-bold" id="miniReceivedUsdt-account-${acc.id}">0.00 USDT Fondeados</span>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        // Actualizar datos de cuenta dinámicamente al tippear
+        function updateAccountValue(accountId, field, value) {
+            const parsedVal = parseFloat(value) || 0;
+            accounts = accounts.map(acc => {
+                if (acc.id === accountId) {
+                    return { ...acc, [field]: parsedVal };
+                }
+                return acc;
+            });
+            localStorage.setItem('arb_workstation_accounts_v2', JSON.stringify(accounts));
+            calculateJornada();
+        }
+
+        // LÓGICA DE PLANIFICADOR DE JORNADA (MAÑANA)
+        function runPlanificador() {
+            const planTargetUsd = parseFloat(document.getElementById('planTargetUsd').value) || 0;
+            const bcvRate = parseFloat(document.getElementById('globalBcvRate').value) || 0;
+            const dashboard = document.getElementById('planificadorDashboard');
+            if (!dashboard) return;
+            
+            if (accounts.length === 0) {
+                dashboard.innerHTML = `<p class="col-span-3 text-xs text-slate-500 text-center py-3">Registra cuentas primero para planificar.</p>`;
+                return;
+            }
+
+            // Para cada cuenta evaluamos su saldo disponible actual en Bs contra el BCV
+            const itemsHtml = accounts.map(acc => {
+                // Costo en Bs para solicitar el Target USD (Monto + Comisión 0.5%)
+                const requiredBsForTarget = (planTargetUsd * bcvRate) * 1.005;
+                const currentBalance = acc.balance || 0;
+                const differenceBs = currentBalance - requiredBsForTarget;
+                
+                let actionMsg = "";
+                let cardColor = "";
+                if (differenceBs >= 0) {
+                    actionMsg = `Te sobran <strong class="text-emerald-400">${formatBs(differenceBs)}</strong>. ¡Tienes el 100% cubierto!`;
+                    cardColor = "border-emerald-500/20 bg-emerald-950/10";
+                } else {
+                    actionMsg = `Te faltan <strong class="text-rose-400">${formatBs(Math.abs(differenceBs))}</strong> para solicitar los $${planTargetUsd}.`;
+                    cardColor = "border-rose-500/20 bg-rose-950/10";
+                }
+
+                // Cálculo de cuántos dólares puedes comprar HOY mismo con todo tu balance en bolívares de esa cuenta
+                const maximumBuyableUsd = (currentBalance / (bcvRate * 1.005));
+
+                return `
+                    <div class="border rounded-xl p-3 text-xs ${cardColor} transition">
+                        <div class="flex items-center justify-between mb-1.5">
+                            <span class="font-extrabold text-slate-300 block">${acc.alias}</span>
+                            <span class="text-[9px] text-indigo-400 font-extrabold uppercase">Max compra: $${maximumBuyableUsd.toFixed(1)}</span>
+                        </div>
+                        <div class="space-y-1 text-slate-400">
+                            <p class="flex justify-between"><span>Saldo disponible actual:</span> <span class="font-bold text-slate-200">${formatBs(currentBalance)}</span></p>
+                            <p class="flex justify-between"><span>Costo de meta ($${planTargetUsd}):</span> <span class="font-medium text-slate-300">${formatBs(requiredBsForTarget)}</span></p>
+                            <p class="border-t border-slate-800/80 pt-1 mt-1 text-[10px] leading-relaxed text-slate-400">${actionMsg}</p>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+
+            dashboard.innerHTML = itemsHtml;
+        }
+
+        // CORE ENGINE: PROCESADOR INTEGRAL DE LA JORNADA CON DESCUENTOS AUTOMÁTICOS
+        function calculateJornada() {
+            const bcvRate = parseFloat(document.getElementById('globalBcvRate').value) || 0;
+            const p2pRate = parseFloat(document.getElementById('globalP2pRate').value) || 0;
+            const fondeoBank = document.getElementById('globalFondeoBank').value;
+            const p2pMode = document.getElementById('globalP2pMode').value;
+
+            let totalGlobalRequestedUsd = 0;
+            let totalGlobalPactadoUsd = 0;
+            let totalGlobalReturnedBs = 0;
+            let totalGlobalReceivedUsdt = 0;
+            let totalGlobalP2pBs = 0;
+            let totalGlobalProfitBs = 0;
+
+            let totalGlobalRequiredBs = 0;
+            let totalGlobalAvailableBs = 0;
+            let totalGlobalNetUsdtToSell = 0;
+
+            const bankCommissionRate = fondeoBank === 'BDV' ? 0.025 : 0.00; 
+            const p2pCommissionRate = p2pMode === 'MAKER' ? 0.0025 : 0.00;
+
+            accounts.forEach(acc => {
+                const requested = acc.requested || 0;
+                const pactado = acc.pactado || 0;
+                const currentBsBalance = acc.balance || 0;
+
+                totalGlobalAvailableBs += currentBsBalance;
+                totalGlobalRequestedUsd += requested;
+                totalGlobalPactadoUsd += pactado;
+
+                // --- PROCESAMIENTO COMPRA EN BANCO ---
+                // Costo en Bs para lograr solicitar el monto completo
+                const costBsToRequest = (requested * bcvRate) * 1.005;
+                totalGlobalRequiredBs += costBsToRequest;
+
+                // Restamos lo que ya tenemos disponible en el banco para calcular el faltante real en Bs
+                const gapBsToFund = Math.max(0, costBsToRequest - currentBsBalance);
+
+                // Calculamos cuánto USDT necesitas vender en P2P para fondear este faltante
+                // Si vendes como Taker:
+                let usdtToSellForThisAcc = 0;
+                if (gapBsToFund > 0 && p2pRate > 0) {
+                    if (p2pMode === 'MAKER') {
+                        // Descuenta 0.25% sobre el volumen de la orden
+                        usdtToSellForThisAcc = gapBsToFund / (p2pRate * (1 - p2pCommissionRate));
+                    } else {
+                        usdtToSellForThisAcc = gapBsToFund / p2pRate;
+                    }
+                }
+                totalGlobalNetUsdtToSell += usdtToSellForThisAcc;
+
+                // --- PROCESAMIENTO PACTO Y FONDOS REALES EN LA TARDE ---
+                const totalBloqueadoBs = (requested * bcvRate) * 1.005;
+                const realInvestmentBs = (pactado * bcvRate) * 1.005;
+                const returnedBs = Math.max(0, totalBloqueadoBs - realInvestmentBs);
+                totalGlobalReturnedBs += returnedBs;
+
+                // Binance BPay comisiones
+                const bpayAmount = pactado * (1 - bankCommissionRate);
+                const netUsdtReceived = bpayAmount * (1 - 0.041);
+                totalGlobalReceivedUsdt += netUsdtReceived;
+
+                // Venta e ingresos finales
+                const usdtNetToLiquidate = netUsdtReceived * (1 - p2pCommissionRate);
+                const totalReturnBs = usdtNetToLiquidate * p2pRate;
+                totalGlobalP2pBs += totalReturnBs;
+
+                // Ganancia real basada en la inversión real desplegada
+                const profitBs = totalReturnBs - realInvestmentBs;
+                const profitUsdt = p2pRate > 0 ? (profitBs / p2pRate) : 0;
+                totalGlobalProfitBs += profitBs;
+
+                // --- RENDER DE ELEMENTOS INDIVIDUALES EN LA TABLA ---
+                const costBsEl = document.getElementById(`costBs-account-${acc.id}`);
+                const usdtNeededEl = document.getElementById(`usdtNeededToFund-account-${acc.id}`);
+                const returnedBsEl = document.getElementById(`returnedBs-account-${acc.id}`);
+                const receivedUsdtEl = document.getElementById(`receivedUsdt-account-${acc.id}`);
+                const miniUsdtEl = document.getElementById(`miniReceivedUsdt-account-${acc.id}`);
+                const profitTextEl = document.getElementById(`profitUsdt-account-${acc.id}`);
+                const statusMsgEl = document.getElementById(`fundingStatusMsg-account-${acc.id}`);
+
+                if (costBsEl) costBsEl.innerText = formatBs(costBsToRequest);
+                if (usdtNeededEl) usdtNeededEl.innerText = usdtToSellForThisAcc.toFixed(2) + " USDT";
+                if (returnedBsEl) returnedBsEl.innerText = formatBs(returnedBs);
+                if (receivedUsdtEl) receivedUsdtEl.innerText = netUsdtReceived.toFixed(2) + " USDT";
+                if (miniUsdtEl) miniUsdtEl.innerText = netUsdtReceived.toFixed(2) + " USDT Fondeados";
+
+                if (statusMsgEl) {
+                    if (gapBsToFund <= 0) {
+                        statusMsgEl.innerHTML = `💸 ¡Saldo en cuenta suficiente! <span class="text-emerald-400 font-bold">Tienes el 100% cubierto.</span>`;
+                    } else {
+                        statusMsgEl.innerHTML = `⚠️ Faltan <span class="text-amber-400 font-bold">${formatBs(gapBsToFund)}</span>. Vende <span class="text-indigo-400 font-bold">${usdtToSellForThisAcc.toFixed(2)} USDT</span> para fondear.`;
+                    }
+                }
+
+                if (profitTextEl) {
+                    const sign = profitBs >= 0 ? '+' : '';
+                    profitTextEl.innerText = `${sign}${profitUsdt.toFixed(2)} USDT`;
+                    if (profitBs > 0.01) {
+                        profitTextEl.className = "bg-slate-950 border border-slate-800 rounded-lg p-2 text-center text-xs font-black text-emerald-400 h-[34px] flex items-center justify-center shadow-inner";
+                    } else if (profitBs < -0.01) {
+                        profitTextEl.className = "bg-slate-950 border border-slate-800 rounded-lg p-2 text-center text-xs font-black text-rose-500 h-[34px] flex items-center justify-center shadow-inner";
+                    } else {
+                        profitTextEl.className = "bg-slate-950 border border-slate-800 rounded-lg p-2 text-center text-xs font-black text-slate-400 h-[34px] flex items-center justify-center shadow-inner";
+                    }
+                }
+            });
+
+            // --- CÁLCULO Y DISPLAY DEL PUNTO DE EQUILIBRIO DE LIQUIDACIÓN ---
+            // Suma del dinero real consumido de todas las cuentas por la porción adjudicada
+            const totalAdjudicadoRealBs = totalGlobalPactadoUsd * bcvRate * 1.005;
+            
+            let breakevenTakerUsdt = 0;
+            let breakevenMakerUsdt = 0;
+            
+            if (p2pRate > 0) {
+                // Taker (0% de comisión)
+                breakevenTakerUsdt = totalAdjudicadoRealBs / p2pRate;
+                // Maker (0.25% de comisión)
+                breakevenMakerUsdt = totalAdjudicadoRealBs / (p2pRate * 0.9975);
+            }
+
+            document.getElementById('breakevenTaker').innerText = formatUsdtNoText(breakevenTakerUsdt);
+            document.getElementById('breakevenTakerBs').innerText = `Para recuperar ${formatBs(totalAdjudicadoRealBs)}`;
+            document.getElementById('breakevenMaker').innerText = formatUsdtNoText(breakevenMakerUsdt);
+            document.getElementById('breakevenMakerBs').innerText = `Para recuperar ${formatBs(totalAdjudicadoRealBs)}`;
+
+            // --- RENDER DE MÉTRICAS GLOBALES DE FONDEO ---
+            document.getElementById('totalRequiredBs').innerText = formatBs(totalGlobalRequiredBs);
+            document.getElementById('totalAvailableBs').innerText = formatBs(totalGlobalAvailableBs);
+            document.getElementById('netUsdtToSell').innerText = totalGlobalNetUsdtToSell.toFixed(2) + " USDT";
+            document.getElementById('netUsdtToSellLabel').innerText = `Vendiendo como ${p2pMode} a tasa de ${p2pRate.toFixed(2)} Bs/USDT`;
+
+            // --- RENDER CONSOLIDADO DERECHO (ROI / GANANCIAS) ---
+            const totalGlobalProfitUsdt = p2pRate > 0 ? (totalGlobalProfitBs / p2pRate) : 0;
+            const globalRoi = totalAdjudicadoRealBs > 0 ? (totalGlobalProfitBs / totalAdjudicadoRealBs) * 100 : 0;
+
+            document.getElementById('totalGlobalRequestedUsd').innerText = `$${totalGlobalRequestedUsd.toFixed(2)}`;
+            document.getElementById('totalGlobalPactadoUsd').innerText = `$${totalGlobalPactadoUsd.toFixed(2)}`;
+            document.getElementById('totalGlobalReturnedBs').innerText = formatBs(totalGlobalReturnedBs);
+            document.getElementById('totalGlobalReceivedUsdt').innerText = totalGlobalReceivedUsdt.toFixed(2) + " USDT";
+            document.getElementById('totalGlobalP2pBs').innerText = formatBs(totalGlobalP2pBs);
+
+            const totalProfitUsdtEl = document.getElementById('totalProfitUsdt');
+            const totalProfitBsEl = document.getElementById('totalProfitBs');
+            const profitRoiEl = document.getElementById('profitRoi');
+            const consolidadoAccent = document.getElementById('consolidadoAccent');
+            const analysisMsgEl = document.getElementById('jornadaAnalysisMsg');
+
+            const globalSign = totalGlobalProfitBs >= 0 ? '+' : '';
+            totalProfitUsdtEl.innerText = `${globalSign}${totalGlobalProfitUsdt.toFixed(2)} USDT`;
+            totalProfitBsEl.innerText = `${globalSign}${formatBs(totalGlobalProfitBs)}`;
+            profitRoiEl.innerText = `${globalSign}${globalRoi.toFixed(2)}%`;
+
+            if (totalGlobalProfitBs > 0.01) {
+                totalProfitUsdtEl.className = "text-3xl font-black text-emerald-400";
+                totalProfitBsEl.className = "text-xs font-bold text-emerald-400";
+                profitRoiEl.className = "font-black text-emerald-400";
+                consolidadoAccent.className = "absolute top-0 left-0 w-full h-1.5 bg-emerald-500";
+                analysisMsgEl.innerHTML = `¡Tanda consolidada rentable! Estás obteniendo <strong class="text-emerald-400">${totalGlobalProfitUsdt.toFixed(2)} USDT</strong> netos de ganancia, logrando un ROI ponderado de <strong class="text-emerald-400">${globalRoi.toFixed(2)}%</strong>.`;
+            } else if (totalGlobalProfitBs < -0.01) {
+                totalProfitUsdtEl.className = "text-3xl font-black text-rose-500";
+                totalProfitBsEl.className = "text-xs font-bold text-rose-500";
+                profitRoiEl.className = "font-black text-rose-500";
+                consolidadoAccent.className = "absolute top-0 left-0 w-full h-1.5 bg-rose-500";
+                analysisMsgEl.innerHTML = `Tanda en pérdida. El recargo de comisiones excede la diferencia entre BCV y P2P. Pérdida acumulada: <strong class="text-rose-400">${Math.abs(totalGlobalProfitUsdt).toFixed(2)} USDT</strong>.`;
+            } else {
+                totalProfitUsdtEl.className = "text-3xl font-black text-slate-300";
+                totalProfitBsEl.className = "text-xs font-bold text-slate-400";
+                profitRoiEl.className = "font-black text-slate-300";
+                consolidadoAccent.className = "absolute top-0 left-0 w-full h-1.5 bg-slate-500";
+                analysisMsgEl.innerHTML = `Punto de equilibrio exacto. No hay pérdidas ni ganancias. Los fondos retornados cubren perfectamente los gastos.`;
+            }
+
+            runPlanificador();
+        }
+
+        // ACCIÓN: FINALIZAR JORNADA (CIERRE DE JORNADA)
+        function finalizarJornada() {
+            const bcvRate = parseFloat(document.getElementById('globalBcvRate').value) || 0;
+            const p2pRate = parseFloat(document.getElementById('globalP2pRate').value) || 0;
+            const fondeoBank = document.getElementById('globalFondeoBank').value;
+            const p2pMode = document.getElementById('globalP2pMode').value;
+
+            // Almacenar el estado anterior de las cuentas antes de aplicar los retornos
+            const accountsBeforeClosure = JSON.parse(JSON.stringify(accounts));
+            
+            let totalJornadaProfitBs = 0;
+            let totalJornadaProfitUsdt = 0;
+            let totalJornadaPactadoUsd = 0;
+
+            const bankCommissionRate = fondeoBank === 'BDV' ? 0.025 : 0.00;
+            const p2pCommissionRate = p2pMode === 'MAKER' ? 0.0025 : 0.00;
+
+            // Actualizamos permanentemente los saldos en Bolívares de cada cuenta
+            // El nuevo saldo será: Saldo anterior - Bloqueado + Retornado (Sobrante) + Retorno P2P (si decide mantenerlos en la cuenta)
+            accounts = accounts.map(acc => {
+                const requested = acc.requested || 0;
+                const pactado = acc.pactado || 0;
+
+                // Dinero que salió del banco
+                const totalBloqueadoBs = (requested * bcvRate) * 1.005;
+                const realInvestmentBs = (pactado * bcvRate) * 1.005;
+                const returnedBs = Math.max(0, totalBloqueadoBs - realInvestmentBs);
+
+                // Dinero que retorna de Binance P2P tras la venta
+                const bpayAmount = pactado * (1 - bankCommissionRate);
+                const netUsdtReceived = bpayAmount * (1 - 0.041);
+                const usdtNetToLiquidate = netUsdtReceived * (1 - p2pCommissionRate);
+                const totalReturnBs = usdtNetToLiquidate * p2pRate;
+
+                // Saldo restante en Bs = Saldo Anterior - Bloqueado Bs + Sobrante Bs (Retornado) + Retorno de venta P2P
+                // De esta manera la cuenta tiene acumulado el capital base recuperado + ganancias
+                const newBalance = Math.max(0, (acc.balance || 0) - totalBloqueadoBs + returnedBs + totalReturnBs);
+
+                const profitBs = totalReturnBs - realInvestmentBs;
+                const profitUsdt = p2pRate > 0 ? (profitBs / p2pRate) : 0;
+
+                totalJornadaProfitBs += profitBs;
+                totalJornadaProfitUsdt += profitUsdt;
+                totalJornadaPactadoUsd += pactado;
+
+                return {
+                    ...acc,
+                    balance: newBalance,
+                    // Dejamos en cero los campos de solicitado/pactado de la jornada que ya cerró
+                    requested: 0,
+                    pactado: 0
+                };
+            });
+
+            // Guardamos el cierre diario en el historial
+            const newJornada = {
+                id: Date.now(),
+                date: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) + ' ' + new Date().toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' }),
+                bcvRate,
+                p2pRate,
+                fondeoBank,
+                p2pMode,
+                totalProfitBs: totalJornadaProfitBs,
+                totalProfitUsdt: totalJornadaProfitUsdt,
+                totalPactadoUsd: totalJornadaPactadoUsd,
+                accountsBackup: accountsBeforeClosure
+            };
+
+            let jornadasHistory = JSON.parse(localStorage.getItem('arb_workstation_history_v2')) || [];
+            jornadasHistory.unshift(newJornada);
+            localStorage.setItem('arb_workstation_history_v2', JSON.stringify(jornadasHistory));
+
+            // Guardamos las cuentas con los nuevos saldos para el día de mañana
+            saveAccountsToStorage();
+            calculateJornada();
+            renderJornadasHistory();
+            
+            // Forzar actualización del planificador de nueva tanda
+            runPlanificador();
+        }
+
+        function clearHistory() {
+            localStorage.removeItem('arb_workstation_history_v2');
+            renderJornadasHistory();
+        }
+
+        function deleteJornada(id) {
+            let jornadasHistory = JSON.parse(localStorage.getItem('arb_workstation_history_v2')) || [];
+            jornadasHistory = jornadasHistory.filter(j => j.id !== id);
+            localStorage.setItem('arb_workstation_history_v2', JSON.stringify(jornadasHistory));
+            renderJornadasHistory();
+        }
+
+        // RENDERIZADOR DE HISTORIAL DE CIERRES DIARIOS
+        function renderJornadasHistory() {
+            const container = document.getElementById('jornadasHistoryList');
+            if (!container) return;
+            const history = JSON.parse(localStorage.getItem('arb_workstation_history_v2')) || [];
+
+            if (history.length === 0) {
+                container.innerHTML = `
+                    <p class="text-xs text-slate-500 text-center py-12">No hay jornadas archivadas aún.</p>
+                `;
+                return;
+            }
+
+            container.innerHTML = history.map(j => {
+                const profitClass = j.totalProfitUsdt >= 0.01 ? 'text-emerald-400 bg-emerald-500/10 border-emerald-500/20' : (j.totalProfitUsdt < -0.01 ? 'text-rose-400 bg-rose-500/10 border-rose-500/20' : 'text-slate-400 bg-slate-800');
+                const textClass = j.totalProfitUsdt >= 0.01 ? 'text-emerald-400' : (j.totalProfitUsdt < -0.01 ? 'text-rose-400' : 'text-slate-400');
+                
+                // Generar detalle de cuentas participantes
+                const accountsDetailHtml = j.accountsBackup.map(acc => `
+                    <div class="flex justify-between items-center text-[10px] text-slate-400 border-b border-slate-800/40 py-1">
+                        <span>${acc.alias}:</span>
+                        <span>Solicitó $${acc.requested} ➔ Pactó <strong class="text-slate-200">$${acc.pactado}</strong></span>
+                    </div>
+                `).join('');
+
+                return `
+                    <div class="bg-slate-900 border border-slate-800 rounded-xl p-4 flex flex-col md:flex-row justify-between gap-4 group">
+                        
+                        <!-- Columna de Datos de Jornada -->
+                        <div class="flex-1 space-y-2">
+                            <div class="flex items-center justify-between">
+                                <div class="flex items-center gap-2">
+                                    <span class="text-xs font-black text-slate-200 uppercase tracking-widest">JORNADA ARCHIVADA</span>
+                                    <span class="text-[10px] text-slate-500">${j.date}</span>
+                                </div>
+                                <button onclick="deleteJornada(${j.id})" class="text-slate-500 hover:text-rose-400 transition md:hidden">
+                                    <i class="ph-bold ph-trash"></i>
+                                </button>
+                            </div>
+                            <p class="text-[10px] text-slate-400">
+                                BCV: <strong>${j.bcvRate.toFixed(2)} Bs</strong> | P2P: <strong>${j.p2pRate.toFixed(2)} Bs</strong> | Fondeo: <strong>${j.fondeoBank}</strong> | P2P: <strong>${j.p2pMode}</strong>
+                            </p>
+                            
+                            <!-- Desglose de Cuentas Participantes -->
+                            <div class="bg-slate-950/40 p-2 rounded-lg border border-slate-800/50">
+                                <span class="text-[9px] font-bold text-slate-500 uppercase tracking-wider block mb-1">Cuentas Operadas</span>
+                                ${accountsDetailHtml}
+                            </div>
+                        </div>
+
+                        <!-- Columna de Resultados Consolidados -->
+                        <div class="md:w-56 flex flex-col justify-between items-end gap-2 text-right">
+                            <button onclick="deleteJornada(${j.id})" class="text-slate-500 hover:text-rose-400 transition hidden md:block">
+                                <i class="ph-bold ph-trash"></i>
+                            </button>
+                            <div class="border rounded-xl p-3 w-full ${profitClass}">
+                                <span class="text-[9px] font-bold text-slate-400 uppercase tracking-wider block mb-1">Resultado de la tanda</span>
+                                <span class="text-base font-black ${textClass} block">${j.totalProfitUsdt >= 0 ? '+' : ''}${j.totalProfitUsdt.toFixed(2)} USDT</span>
+                                <span class="text-[10px] font-medium block mt-0.5">${j.totalProfitBs >= 0 ? '+' : ''}${j.totalProfitBs.toLocaleString('es-VE', {minimumFractionDigits: 2})} Bs</span>
+                            </div>
+                        </div>
+
+                    </div>
+                `;
+            }).join('');
+        }
+
+        // FORMATO DE MONEDA AUXILIARES
+        function formatBs(value) {
+            return new Intl.NumberFormat('es-VE', { style: 'decimal', minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(value) + " Bs";
+        }
+        function formatUsdtNoText(value) {
+            return new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(value) + " USDT";
+        }
+
+        // REINICIAR VALORES A DEFECTO
+        function resetValues() {
+            document.getElementById('globalBcvRate').value = "685.94";
+            document.getElementById('globalP2pRate').value = "695.00";
+            document.getElementById('globalFondeoBank').value = "PROVINCIAL";
+            document.getElementById('globalP2pMode').value = "TAKER";
+            document.getElementById('globalCapitalTarget').value = "600";
+            
+            accounts = [
+                { id: 1, alias: 'Provincial 1', balance: 138000.00, requested: 150, pactado: 150 },
+                { id: 2, alias: 'Provincial 2', balance: 138000.00, requested: 150, pactado: 150 },
+                { id: 3, alias: 'Provincial 3', balance: 115000.00, requested: 150, pactado: 150 },
+                { id: 4, alias: 'Provincial 4', balance: 0.00, requested: 150, pactado: 150 }
+            ];
+            saveAccountsToStorage();
+            distributeCapitalAndCalculate();
+        }
+    </script>
+</body>
+</html>
